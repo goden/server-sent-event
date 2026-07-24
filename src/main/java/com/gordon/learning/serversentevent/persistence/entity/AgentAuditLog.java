@@ -23,6 +23,22 @@ public class AgentAuditLog {
     @Column(columnDefinition = "TEXT")
     private String aiResponse;
 
+    public LocalDateTime getDateTime() {
+        return dateTime;
+    }
+
+    public AuditLogStatusType getStatusType() {
+        return statusType;
+    }
+
+    public String getOriginCode() {
+        return originCode;
+    }
+
+    public String getAiResponse() {
+        return aiResponse;
+    }
+
     public void setDateTime(LocalDateTime dateTime) {
         this.dateTime = dateTime;
     }
