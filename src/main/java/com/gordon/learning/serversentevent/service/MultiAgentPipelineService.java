@@ -1,10 +1,14 @@
 package com.gordon.learning.serversentevent.service;
 
+import com.gordon.learning.serversentevent.enums.AuditLogStatusType;
+import com.gordon.learning.serversentevent.persistence.entity.AgentAuditLog;
+import com.gordon.learning.serversentevent.persistence.repository.AgentAuditLogRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 
 @Service
 public class MultiAgentPipelineService {
@@ -19,6 +23,9 @@ public class MultiAgentPipelineService {
     private JavaAstService astService;
     @Autowired
     private AgentMetricsService agentMetricsService;
+
+    @Autowired
+    private AgentAuditLogRepository agentAuditLogRepository;
 
     public void executePipeline(String userQuery, String codeContext, SseEmitter emitter) throws IOException {
 
@@ -54,6 +61,14 @@ public class MultiAgentPipelineService {
                 // 紀錄一次成功的資安攔截！
                 agentMetricsService.recordSecurityIntercept();
 
+                // 記錄資安攔截軌跡
+                AgentAuditLog log = new AgentAuditLog();
+                log.setDateTime(LocalDateTime.now());
+                log.setStatusType(AuditLogStatusType.INTERCEPTED);
+                log.setOriginCode(codeContext);
+                log.setAiResponse(securityReport);
+                agentAuditLogRepository.save(log);
+
                 String warningMessage = "⚠️ **Security Agent 阻擋了此次提交**：\n\n" + securityReport;
                 emitter.send(SseEmitter.event().name("progress").data(warningMessage));
 
@@ -87,6 +102,13 @@ public class MultiAgentPipelineService {
 
             // 2. 呼叫串流 API，把 QA 寫出來的程式碼「即時打字」傳回 VS Code
             llmClient.callLlmStreamAndExtractAction(qaPrompt, codeContext, emitter);
+
+            AgentAuditLog log = new AgentAuditLog();
+            log.setDateTime(LocalDateTime.now());
+            log.setStatusType(AuditLogStatusType.SUCCESS);
+            log.setOriginCode(codeContext);
+            log.setAiResponse(securityReport);
+            agentAuditLogRepository.save(log);
 
             // 管線順利走完，紀錄一次成功產出
             agentMetricsService.recordPipelineSuccess();
